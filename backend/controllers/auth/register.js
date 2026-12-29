@@ -2,6 +2,7 @@ const getPasswordHash = require("../../utils/methods/password/getPasswordHash");
 const getJWTToken = require("../../utils/methods/jwt/getJWTToken");
 const isUserExist = require("../../models/userAccounts/isUserExist");
 const createUser = require("../../models/auth/register");
+const getUserId = require("../../utils/methods/common/getUserId");
 
 const COOKIE_NAME = "token";
 
@@ -44,16 +45,13 @@ module.exports = async (req, res) => {
 	}
 
 	// Generate JWT token
-	const token = getJWTToken({ id: user.id, email: user.email }, "6month");
+	const token = getJWTToken({ id: user.id, email: user.email }, "120D");
 
 	// Set cookie and return response
-	return res
-		.status(201)
-		.cookie(COOKIE_NAME, token, {
-			httpOnly: true,
-			sameSite: "lax",
-			secure: process.env.COOKIE_SECURE === "true",
-			maxAge: 6 * 30 * 24 * 60 * 60 * 1000,
-		})
-		.json({ user, token });
+	return res.status(201).cookie(COOKIE_NAME, token, {
+		httpOnly: true,
+		sameSite: "lax",
+		secure: process.env.COOKIE_SECURE === "true",
+		maxAge: 6 * 30 * 24 * 60 * 60 * 1000,
+	});
 };

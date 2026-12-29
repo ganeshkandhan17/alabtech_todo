@@ -8,4 +8,4 @@ const db = new Pool({
 	database: process.env.DB_NAME || "postgres",
 });
 
-module.exports = db;
+module.exports = { db };
