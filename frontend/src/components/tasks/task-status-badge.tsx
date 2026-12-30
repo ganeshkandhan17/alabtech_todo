@@ -29,7 +29,3 @@ export function TaskStatusBadge({ status, className }: { status: TaskStatus; cla
     </Badge>
   )
 }
-
-export function statusLabel(status: TaskStatus): string {
-  return STATUS_CONFIG[status].label
-}

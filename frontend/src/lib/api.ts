@@ -163,8 +163,3 @@ export async function deleteTask(id: string): Promise<void> {
   tasksStore = items.filter((t) => t.id !== id)
   persistTasks()
 }
-
-export function resetDemoData(): void {
-  tasksStore = [...INITIAL_TASKS]
-  persistTasks()
-}

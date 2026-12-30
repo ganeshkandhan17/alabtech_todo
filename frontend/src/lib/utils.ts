@@ -27,7 +27,3 @@ export function getInitials(name: string): string {
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("")
 }
-
-export function toDateInputValue(value: string | null): string {
-  return value ?? ""
-}

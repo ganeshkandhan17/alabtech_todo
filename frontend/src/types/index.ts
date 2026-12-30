@@ -2,9 +2,8 @@ export type TaskStatus = "todo" | "in_progress" | "done"
 export type TaskPriority = "low" | "medium" | "high"
 
 export interface User {
-  id: string
   name: string
-  email: string
+  emailId: string
 }
 
 export interface Task {

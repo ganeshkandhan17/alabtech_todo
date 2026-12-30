@@ -13,12 +13,12 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
-import { useAuth } from "@/hooks/use-auth"
+import { useMainContext } from "@/hooks/main-context"
 import { useTheme } from "@/hooks/use-theme"
 import { getInitials } from "@/lib/utils"
 
 export function AppShell() {
-  const { user, logout } = useAuth()
+  const { user, logout } = useMainContext()
   const { theme, toggleTheme } = useTheme()
   const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -91,7 +91,7 @@ export function AppShell() {
                     <DropdownMenuLabel className="font-normal">
                       <div className="flex flex-col gap-0.5">
                         <p className="text-sm font-medium text-foreground">{user.name}</p>
-                        <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                        <p className="truncate text-xs text-muted-foreground">{user.emailId}</p>
                       </div>
                     </DropdownMenuLabel>
                   </DropdownMenuGroup>
@@ -150,7 +150,7 @@ export function AppShell() {
                       </Avatar>
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-foreground">{user.name}</p>
-                        <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                        <p className="truncate text-xs text-muted-foreground">{user.emailId}</p>
                       </div>
                     </div>
                     <Button

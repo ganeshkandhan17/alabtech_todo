@@ -1,8 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ThemeProvider } from "@/hooks/use-theme"
-import { AuthProvider } from "@/hooks/use-auth"
-import { ProtectedRoute, PublicOnlyRoute } from "@/components/auth/route-guards"
+import { MainContextProvider } from "@/hooks/main-context"
+import { ProtectedComponent, PublicOnlyRoute } from "@/components/auth/route-guards"
 import { AppShell } from "@/components/layout/app-shell"
 import { AuthLayout } from "@/components/layout/auth-layout"
 import { LoginPage } from "@/pages/login-page"
@@ -23,7 +23,7 @@ const queryClient = new QueryClient({
 export default function App() {
   return (
     <ThemeProvider>
-      <AuthProvider>
+      <MainContextProvider>
         <QueryClientProvider client={queryClient}>
           <BrowserRouter>
             <Routes>
@@ -34,7 +34,7 @@ export default function App() {
                 </Route>
               </Route>
 
-              <Route element={<ProtectedRoute />}>
+              <Route element={<ProtectedComponent />}>
                 <Route element={<AppShell />}>
                   <Route path="/tasks" element={<TasksPage />} />
                 </Route>
@@ -46,7 +46,7 @@ export default function App() {
           </BrowserRouter>
           <Toaster position="top-right" closeButton />
         </QueryClientProvider>
-      </AuthProvider>
+      </MainContextProvider>
     </ThemeProvider>
   )
 }

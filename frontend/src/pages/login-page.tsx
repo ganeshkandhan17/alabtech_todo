@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { useAuth } from "@/hooks/use-auth"
+import { useMainContext } from "@/hooks/main-context"
+import { getAuthError, loginRequest } from "@/lib/auth-api"
 
 const schema = z.object({
   email: z.string().trim().min(1, "Email is required.").email("Enter a valid email address."),
@@ -18,7 +19,7 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>
 
 export function LoginPage() {
-  const { login } = useAuth()
+  const { setUser, setIsLoading } = useMainContext()
   const navigate = useNavigate()
   const location = useLocation()
   const [showPassword, setShowPassword] = useState(false)
@@ -33,16 +34,18 @@ export function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { email: "alex@taskflow.app", password: "password123" },
+    defaultValues: { email: "", password: "" },
   })
 
   const onSubmit = async (values: FormValues) => {
     setServerError(null)
     try {
-      await login(values.email, values.password)
+      const { user } = await loginRequest(values)
+      setUser({ name: user.name, emailId: user.email })
+      setIsLoading(false)
       navigate(from, { replace: true })
     } catch (err) {
-      setServerError(err instanceof Error ? err.message : "Unable to sign in. Please try again.")
+      setServerError(getAuthError(err, "Unable to sign in. Please try again.").message ?? "Unable to sign in. Please try again.")
     }
   }
 
@@ -146,10 +149,6 @@ export function LoginPage() {
         </Link>
       </p>
 
-      <div className="mt-8 rounded-lg border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
-        <p className="font-medium text-foreground">Demo account</p>
-        <p className="mt-1">Email: alex@taskflow.app · Password: password123</p>
-      </div>
     </div>
   )
 }

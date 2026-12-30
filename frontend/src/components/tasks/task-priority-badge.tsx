@@ -25,7 +25,3 @@ export function TaskPriorityBadge({ priority, className }: { priority: TaskPrior
     </Badge>
   )
 }
-
-export function priorityLabel(priority: TaskPriority): string {
-  return PRIORITY_CONFIG[priority].label
-}

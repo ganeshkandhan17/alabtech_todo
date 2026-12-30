@@ -1,15 +1,4 @@
-import type { Task, User } from "@/types"
-
-export const DEMO_USER: User = {
-  id: "u1",
-  name: "Alex Morgan",
-  email: "alex@taskflow.app",
-}
-
-export const DEMO_CREDENTIALS = {
-  email: "alex@taskflow.app",
-  password: "password123",
-}
+import type { Task } from "@/types"
 
 const today = new Date()
 const isoDate = (offsetDays: number): string => {

@@ -6,7 +6,7 @@ This implementation uses **local sample data** (stored in `localStorage`) so the
 
 ## Features
 
-- **Auth UI (demo):** login/register screens, validation, password show/hide, loading states, route protection.
+- **Auth:** login/register screens wired to the real backend, validation, password show/hide, loading states, route protection.
 - **Tasks:** summary cards, search (debounced), status/priority/sort filters, URL-synced list state, server-style pagination.
 - **Task management:** create/edit in a dialog (desktop) / full-screen sheet (mobile), delete confirmation, toasts.
 - **UX states:** skeleton loading, per-section error + retry, empty states (no tasks / no results).
@@ -42,12 +42,11 @@ npm run build
 
 `npm run build` runs TypeScript project build (`tsc -b`) and then Vite production build.
 
-## Demo credentials
+## Auth connection
 
-- **Email:** `alex@taskflow.app`
-- **Password:** `password123`
+`/register` and `/login` call the real backend (`POST /api/auth/register`, `POST /api/auth/login`) with `withCredentials: true` and send the returned JWT in the `Authorization` header. Tasks/summary still use local sample data until task endpoints are added.
 
-You can also register a local demo user from the register page.
+Make sure `backend/.env` has `JWT_SECRET_KEY` and PostgreSQL connection settings (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`), and set `VITE_BACKEND_URL` in `frontend/.env`.
 
 ## Environment
 
@@ -57,7 +56,19 @@ Copy `.env.example` to `.env` when connecting a real backend:
 cp .env.example .env
 ```
 
-- `VITE_API_BASE_URL` – base URL for the real API (not required for the local demo mode).
+- `VITE_BACKEND_URL` – backend server URL (default: `http://localhost:3000`).
+
+## Backend setup (for auth)
+
+```bash
+cd backend
+cp .env.example .env
+# fill DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME and JWT_SECRET_KEY
+npm install
+npm run dev:server
+```
+
+Then start the frontend (`npm run dev`) and register from `/register`. On success you receive `{ user, token }` plus an httpOnly `token` cookie; the token is persisted in localStorage and sent in the `Authorization: Bearer <token>` header.
 
 ## Project structure
 
@@ -76,6 +87,6 @@ src/
 
 ## Notes / assumptions
 
-- **No backend contract was available in the repo**, so the app runs in a self-contained demo mode using local sample data (`localStorage`).
-- Auth is demo-only (client-side). Replace `src/hooks/use-auth.tsx` and `src/lib/api.ts` with real API calls when the backend contract is provided.
+- Auth (`/register`, `/login`) uses the real backend API; tasks and summary currently use local sample data (`localStorage`) until task endpoints are added.
+- Replace `src/lib/api.ts` with real API calls when task endpoints are available.
 - The UI follows the requested constraints: token-based colors (no hard-coded component colors), visible focus, mobile-first layout, and no extra product features beyond the spec.
