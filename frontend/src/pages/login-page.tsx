@@ -7,9 +7,9 @@ import { Eye, EyeOff, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { toast } from "sonner"
 import { useMainContext } from "@/hooks/main-context"
-import { getAuthError, loginRequest } from "@/lib/auth-api"
+import { http } from "@/lib/axiosInstance"
 
 const schema = z.object({
   email: z.string().trim().min(1, "Email is required.").email("Enter a valid email address."),
@@ -23,7 +23,6 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [showPassword, setShowPassword] = useState(false)
-  const [serverError, setServerError] = useState<string | null>(null)
 
   const from =
     (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || "/tasks"
@@ -38,14 +37,16 @@ export function LoginPage() {
   })
 
   const onSubmit = async (values: FormValues) => {
-    setServerError(null)
     try {
-      const { user } = await loginRequest(values)
-      setUser({ name: user.name, emailId: user.email })
+      const { data } = await http.post<{ user: { name: string; email: string } }>(
+        "/api/auth/login",
+        values,
+      )
+      setUser({ name: data.user.name, emailId: data.user.email })
       setIsLoading(false)
       navigate(from, { replace: true })
-    } catch (err) {
-      setServerError(getAuthError(err, "Unable to sign in. Please try again.").message ?? "Unable to sign in. Please try again.")
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || "Unable to sign in. Please try again.")
     }
   }
 
@@ -60,15 +61,6 @@ export function LoginPage() {
           Enter your details to pick up where you left off.
         </p>
       </div>
-
-      {serverError && (
-        <Alert
-          variant="destructive"
-          className="mb-5 border-destructive/20 bg-destructive/5 text-destructive"
-        >
-          <AlertDescription className="text-destructive">{serverError}</AlertDescription>
-        </Alert>
-      )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
         <div className="space-y-2">

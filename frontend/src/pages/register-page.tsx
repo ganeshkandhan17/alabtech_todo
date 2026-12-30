@@ -7,10 +7,9 @@ import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { toast } from "sonner";
 import { useMainContext } from "@/hooks/main-context";
 import { http } from "@/lib/axiosInstance";
-import { getAuthError } from "@/lib/auth-api";
 
 const schema = z
 	.object({
@@ -44,11 +43,9 @@ export function RegisterPage() {
 	const navigate = useNavigate();
 	const [showPassword, setShowPassword] = useState(false);
 	const [showConfirm, setShowConfirm] = useState(false);
-	const [serverError, setServerError] = useState<string | null>(null);
 	const {
 		register,
 		handleSubmit,
-		setError,
 		formState: { errors, isSubmitting },
 	} = useForm<FormValues>({
 		resolver: zodResolver(schema),
@@ -60,42 +57,23 @@ export function RegisterPage() {
 
 		// backend call to create user
 		return http
-			.post<{ user: { name: string; email: string }; token: string }>("/api/auth/register", {
-				name,
-				email,
-				password,
-				confirmPassword,
-			})
+			.post("/api/auth/register", { name, email, password, confirmPassword })
 			.then((response) => {
-				let { status, data } = response;
-				if (status === 201) {
-					setUser({ name: data.user.name, emailId: data.user.email });
+				if (response.status === 201) {
+					setUser({ name, emailId: email });
 					setIsLoading(false);
 					navigate("/tasks", { replace: true });
 				}
 			})
-			.catch((err: unknown) => {
-				const info = getAuthError(
-					err,
-					"Unable to create account. Please try again.",
-				);
-				for (const item of info.errors ?? []) {
-					if (item.field && item.field in values) {
-						setError(item.field as keyof FormValues, {
-							message: item.message,
-						});
-					}
-				}
-				setServerError(
-					info.message ?? "Unable to create account. Please try again.",
+			.catch((err: any) => {
+				toast.error(
+					err.response?.data?.message ??
+						"Unable to create account. Please try again.",
 				);
 			});
 	}
 
-	const onSubmit = (values: FormValues) => {
-		setServerError(null);
-		return registerUser(values);
-	};
+	const onSubmit = (values: FormValues) => registerUser(values);
 
 	return (
 		<div>
@@ -108,17 +86,6 @@ export function RegisterPage() {
 					Set up TaskFlow and keep your work organized in one place.
 				</p>
 			</div>
-
-			{serverError && (
-				<Alert
-					variant='destructive'
-					className='mb-5 border-destructive/20 bg-destructive/5 text-destructive'
-				>
-					<AlertDescription className='text-destructive'>
-						{serverError}
-					</AlertDescription>
-				</Alert>
-			)}
 
 			<form onSubmit={handleSubmit(onSubmit)} className='space-y-5' noValidate>
 				<div className='space-y-2'>

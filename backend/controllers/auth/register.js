@@ -4,7 +4,7 @@ const isUserExist = require("../../models/userAccounts/isUserExist");
 const createUser = require("../../models/auth/register");
 const getUserId = require("../../utils/methods/common/getUserId");
 
-const COOKIE_NAME = "token";
+const COOKIE_NAME = "authToken";
 
 module.exports = async (req, res) => {
 	const { name, email, password } = req.body;
@@ -48,10 +48,16 @@ module.exports = async (req, res) => {
 	const token = getJWTToken({ id: user.id, email: user.email }, "120D");
 
 	// Set cookie and return response
-	return res.status(201).cookie(COOKIE_NAME, token, {
-		httpOnly: true,
-		sameSite: "lax",
-		secure: process.env.COOKIE_SECURE === "true",
-		maxAge: 6 * 30 * 24 * 60 * 60 * 1000,
-	});
+	return res
+		.status(201)
+		.cookie(COOKIE_NAME, token, {
+			httpOnly: true,
+			sameSite: "lax",
+			secure: process.env.COOKIE_SECURE === "true",
+			maxAge: 6 * 30 * 24 * 60 * 60 * 1000,
+		})
+		.json({
+			status: "success",
+			message: "Account created successfully.",
+		});
 };

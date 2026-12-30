@@ -80,7 +80,7 @@ src/
     tasks/       # task UI (filters, list, form, states)
     ui/          # shadcn/ui components
   hooks/         # theme/auth hooks
-  lib/           # utils, local demo data/api
+  lib/           # utils, local demo data
   pages/         # route pages
   types/         # shared TS types
 ```
@@ -88,5 +88,5 @@ src/
 ## Notes / assumptions
 
 - Auth (`/register`, `/login`) uses the real backend API; tasks and summary currently use local sample data (`localStorage`) until task endpoints are added.
-- Replace `src/lib/api.ts` with real API calls when task endpoints are available.
+- Task loading and CRUD live in `src/pages/tasks-page.tsx`; replace those helpers with real API calls when task endpoints are available.
 - The UI follows the requested constraints: token-based colors (no hard-coded component colors), visible focus, mobile-first layout, and no extra product features beyond the spec.
