@@ -5,6 +5,7 @@ const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const auth = require("./router/auth");
+const task = require("./router/task");
 const printError = require("./utils/methods/common/printError");
 const requestLogger = require("./middlewares/requestLogger");
 
@@ -27,7 +28,11 @@ app.get("/", (req, res) => {
 	res.send("Hello World!");
 });
 
+// Auth APIs
 app.use("/api/auth", auth);
+
+// Task APIs
+app.use("/api/task", task);
 
 process.on("uncaughtException", (err) => {
 	printError(err, "process", "handling uncaught exception");
