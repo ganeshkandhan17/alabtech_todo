@@ -1,62 +1,38 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { useMainContext } from "@/hooks/main-context";
-import { http } from "@/lib/axiosInstance";
+import axios from "@/lib/axiosInstance";
 
-const schema = z
-	.object({
-		name: z
-			.string()
-			.trim()
-			.min(1, "Name is required.")
-			.min(2, "Name is too short.")
-			.max(150, "Name must be 150 characters or less."),
-		email: z
-			.string()
-			.trim()
-			.min(1, "Email is required.")
-			.email("Enter a valid email address.")
-			.max(255, "Email must be 255 characters or less."),
-		password: z
-			.string()
-			.min(8, "Password must be at least 8 characters.")
-			.max(65, "Password must be 65 characters or less."),
-		confirmPassword: z.string().min(1, "Please confirm your password."),
-	})
-	.refine((v) => v.password === v.confirmPassword, {
-		message: "Passwords do not match.",
-		path: ["confirmPassword"],
-	});
-
-type FormValues = z.infer<typeof schema>;
+type FormValues = {
+	name: string;
+	email: string;
+	password: string;
+	confirmPassword: string;
+};
 
 export function RegisterPage() {
 	const { setUser, setIsLoading } = useMainContext();
 	const navigate = useNavigate();
 	const [showPassword, setShowPassword] = useState(false);
 	const [showConfirm, setShowConfirm] = useState(false);
-	const {
-		register,
-		handleSubmit,
-		formState: { errors, isSubmitting },
-	} = useForm<FormValues>({
-		resolver: zodResolver(schema),
-		defaultValues: { name: "", email: "", password: "", confirmPassword: "" },
+	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [values, setValues] = useState<FormValues>({
+		name: "",
+		email: "",
+		password: "",
+		confirmPassword: "",
 	});
 
-	function registerUser(values: FormValues) {
-		let { name, email, password, confirmPassword } = values;
+	function registerUser(formValues: FormValues) {
+		let { name, email, password, confirmPassword } = formValues;
 
 		// backend call to create user
-		return http
+		return axios
 			.post("/api/auth/register", { name, email, password, confirmPassword })
 			.then((response) => {
 				if (response.status === 201) {
@@ -70,10 +46,19 @@ export function RegisterPage() {
 					err.response?.data?.message ??
 						"Unable to create account. Please try again.",
 				);
-			});
+			})
+			.finally(() => setIsSubmitting(false));
 	}
 
-	const onSubmit = (values: FormValues) => registerUser(values);
+	const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		if (values.password !== values.confirmPassword) {
+			toast.error("Passwords do not match.");
+			return;
+		}
+		setIsSubmitting(true);
+		registerUser(values);
+	};
 
 	return (
 		<div>
@@ -87,27 +72,20 @@ export function RegisterPage() {
 				</p>
 			</div>
 
-			<form onSubmit={handleSubmit(onSubmit)} className='space-y-5' noValidate>
+			<form onSubmit={onSubmit} className='space-y-5'>
 				<div className='space-y-2'>
 					<Label htmlFor='name'>Full name</Label>
 					<Input
 						id='name'
 						autoComplete='name'
 						placeholder='Alex Morgan'
-						aria-invalid={!!errors.name}
-						aria-describedby={errors.name ? "name-error" : undefined}
+						required
+						minLength={2}
+						maxLength={150}
 						className='h-10'
-						{...register("name")}
+						value={values.name}
+						onChange={(e) => setValues({ ...values, name: e.target.value })}
 					/>
-					{errors.name && (
-						<p
-							id='name-error'
-							className='text-xs text-destructive'
-							role='alert'
-						>
-							{errors.name.message}
-						</p>
-					)}
 				</div>
 
 				<div className='space-y-2'>
@@ -117,20 +95,12 @@ export function RegisterPage() {
 						type='email'
 						autoComplete='email'
 						placeholder='you@example.com'
-						aria-invalid={!!errors.email}
-						aria-describedby={errors.email ? "email-error" : undefined}
+						required
+						maxLength={255}
 						className='h-10'
-						{...register("email")}
+						value={values.email}
+						onChange={(e) => setValues({ ...values, email: e.target.value })}
 					/>
-					{errors.email && (
-						<p
-							id='email-error'
-							className='text-xs text-destructive'
-							role='alert'
-						>
-							{errors.email.message}
-						</p>
-					)}
 				</div>
 
 				<div className='space-y-2'>
@@ -141,12 +111,14 @@ export function RegisterPage() {
 							type={showPassword ? "text" : "password"}
 							autoComplete='new-password'
 							placeholder='Create a password'
-							aria-invalid={!!errors.password}
-							aria-describedby={
-								errors.password ? "password-error" : "password-hint"
-							}
+							required
+							minLength={8}
+							maxLength={65}
 							className='h-10 pr-10'
-							{...register("password")}
+							value={values.password}
+							onChange={(e) =>
+								setValues({ ...values, password: e.target.value })
+							}
 						/>
 						<button
 							type='button'
@@ -162,19 +134,9 @@ export function RegisterPage() {
 							)}
 						</button>
 					</div>
-					{errors.password ? (
-						<p
-							id='password-error'
-							className='text-xs text-destructive'
-							role='alert'
-						>
-							{errors.password.message}
-						</p>
-					) : (
-						<p id='password-hint' className='text-xs text-muted-foreground'>
-							Must be at least 8 characters.
-						</p>
-					)}
+					<p className='text-xs text-muted-foreground'>
+						Must be at least 8 characters.
+					</p>
 				</div>
 
 				<div className='space-y-2'>
@@ -185,12 +147,13 @@ export function RegisterPage() {
 							type={showConfirm ? "text" : "password"}
 							autoComplete='new-password'
 							placeholder='Re-enter your password'
-							aria-invalid={!!errors.confirmPassword}
-							aria-describedby={
-								errors.confirmPassword ? "confirm-error" : undefined
-							}
+							required
+							minLength={8}
 							className='h-10 pr-10'
-							{...register("confirmPassword")}
+							value={values.confirmPassword}
+							onChange={(e) =>
+								setValues({ ...values, confirmPassword: e.target.value })
+							}
 						/>
 						<button
 							type='button'
@@ -206,15 +169,6 @@ export function RegisterPage() {
 							)}
 						</button>
 					</div>
-					{errors.confirmPassword && (
-						<p
-							id='confirm-error'
-							className='text-xs text-destructive'
-							role='alert'
-						>
-							{errors.confirmPassword.message}
-						</p>
-					)}
 				</div>
 
 				<Button type='submit' className='h-10 w-full' disabled={isSubmitting}>

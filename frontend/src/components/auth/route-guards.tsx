@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useMainContext } from "@/hooks/main-context";
-import { http } from "@/lib/axiosInstance";
+import axios from "@/lib/axiosInstance";
 import { Skeleton } from "@/components/ui/skeleton";
 
 function RouteLoading() {
@@ -28,7 +28,7 @@ export function ProtectedComponent() {
 	useEffect(() => {
 		let active = true;
 		setIsLoading(true);
-		http.get<{ user: { name: string; email: string } }>("/api/auth/verify")
+		axios.get<{ user: { name: string; email: string } }>("/api/auth/verify")
 			.then(({ data }) => {
 				if (!active) return;
 				setUser({ name: data.user.name, emailId: data.user.email });

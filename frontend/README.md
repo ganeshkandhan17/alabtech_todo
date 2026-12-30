@@ -2,7 +2,7 @@
 
 A clean, responsive task management frontend built with **React + TypeScript + Vite + Tailwind CSS + shadcn/ui**.
 
-This implementation uses **local sample data** (stored in `localStorage`) so the UI is fully interactive without a backend. No backend code is included or mocked as a server.
+This implementation uses **in-memory sample data** so the UI is fully interactive without a task backend. No backend code is included or mocked as a server.
 
 ## Features
 
@@ -87,6 +87,6 @@ src/
 
 ## Notes / assumptions
 
-- Auth (`/register`, `/login`) uses the real backend API; tasks and summary currently use local sample data (`localStorage`) until task endpoints are added.
+- Auth (`/register`, `/login`) uses the real backend API; tasks and summary currently use in-memory sample data until task endpoints are added.
 - Task loading and CRUD live in `src/pages/tasks-page.tsx`; replace those helpers with real API calls when task endpoints are available.
 - The UI follows the requested constraints: token-based colors (no hard-coded component colors), visible focus, mobile-first layout, and no extra product features beyond the spec.
