@@ -6,11 +6,14 @@ const getTasksValidator = require("../controllers/auth/tasks/validator/getTasksV
 const getTasks = require("../controllers/auth/tasks/getTasks");
 const deleteTaskValidator = require("../controllers/auth/tasks/validator/deleteTaskValidator");
 const deleteTask = require("../controllers/auth/tasks/deleteTask");
+const editTaskValidator = require("../controllers/auth/tasks/validator/editTaskValidator");
+const editTask = require("../controllers/auth/tasks/editTask");
 
 router.use(requireAuth);
 
 router.get("/", getTasksValidator, getTasks);
 router.post("/", addTaskValidator, addTask);
+router.put("/", editTaskValidator, editTask);
 router.delete("/", deleteTaskValidator, deleteTask);
 
 module.exports = router;
