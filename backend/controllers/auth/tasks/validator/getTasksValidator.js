@@ -9,6 +9,24 @@ module.exports = [
 		.optional()
 		.isInt({ min: 0 })
 		.withMessage("Offset must be a non-negative integer."),
+	query("searchFilter")
+		.optional({ values: "falsy" })
+		.trim()
+		.isString()
+		.isLength({ max: 255 })
+		.withMessage("Search must be 255 characters or less."),
+	query("statusFilter")
+		.optional({ values: "falsy" })
+		.isIn(["all", "todo", "in_progress", "done"])
+		.withMessage("Invalid status filter."),
+	query("priorityFilter")
+		.optional({ values: "falsy" })
+		.isIn(["all", "low", "medium", "high"])
+		.withMessage("Invalid priority filter."),
+	query("sortBy")
+		.optional({ values: "falsy" })
+		.isIn(["newest", "due_date", "priority"])
+		.withMessage("Invalid sort option."),
 	(req, res, next) => {
 		const errors = validationResult(req);
 		if (!errors.isEmpty()) {

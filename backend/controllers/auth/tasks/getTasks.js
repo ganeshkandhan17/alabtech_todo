@@ -2,10 +2,25 @@ const getTasks = require("../../../models/tasks/getTasks");
 
 module.exports = async (req, res) => {
 	const { id: userId } = req.user;
-	let { limit = 10, offset = 0 } = req.query;
+	let {
+		limit = 10,
+		offset = 0,
+		searchFilter = "",
+		statusFilter = "all",
+		priorityFilter = "all",
+		sortBy = "newest",
+	} = req.query;
 
 	// Fetch tasks for database
-	const tasks = await getTasks({ userId, limit, offset });
+	const tasks = await getTasks({
+		userId,
+		limit,
+		offset,
+		searchFilter,
+		statusFilter,
+		priorityFilter,
+		sortBy,
+	});
 
 	// If the task fetching fails
 	if (!tasks) {
