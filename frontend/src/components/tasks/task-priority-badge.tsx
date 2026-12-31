@@ -1,8 +1,7 @@
 import { Badge } from "@/components/ui/badge"
-import type { TaskPriority } from "@/types"
 import { cn } from "@/lib/utils"
 
-const PRIORITY_CONFIG: Record<TaskPriority, { label: string; className: string }> = {
+const PRIORITY_CONFIG: Record<string, { label: string; className: string }> = {
   low: {
     label: "Low",
     className: "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200",
@@ -17,8 +16,11 @@ const PRIORITY_CONFIG: Record<TaskPriority, { label: string; className: string }
   },
 }
 
-export function TaskPriorityBadge({ priority, className }: { priority: TaskPriority; className?: string }) {
-  const config = PRIORITY_CONFIG[priority]
+export function TaskPriorityBadge({ priority, className }: { priority: string; className?: string }) {
+  const config = PRIORITY_CONFIG[priority] ?? {
+    label: priority || "Unknown",
+    className: "border-border bg-muted text-muted-foreground",
+  }
   return (
     <Badge variant="outline" className={cn("px-2 py-0.5 font-medium", config.className, className)}>
       {config.label}

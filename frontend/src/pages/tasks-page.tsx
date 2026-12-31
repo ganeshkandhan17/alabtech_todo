@@ -73,8 +73,9 @@ import { AddTaskForm } from "@/components/tasks/add-task-form";
 import { EditTaskForm } from "@/components/tasks/edit-task-form";
 import { INITIAL_TASKS } from "@/lib/mock-data";
 import { cn, formatDate, isOverdue } from "@/lib/utils";
-import type { PaginatedTasks, Task, TaskFilters, TaskSummary } from "@/types";
+import type { PaginatedTasks, TaskFilters, TaskSummary } from "@/types";
 import { type TaskType, defaultTask } from "@/types/task";
+import axios from "@/lib/axiosInstance";
 
 export type Dialogs = "addTask" | "editTask" | "deleteTask";
 export type Buttons = "addTask" | "editTask" | "deleteTask";
@@ -109,60 +110,28 @@ function labelFor(
 	return items.find((i) => i.value === value)?.label ?? value;
 }
 
-function TaskRowActions({
-	task,
-	onEdit,
-	onDelete,
-}: {
-	task: Task;
-	onEdit: (t: Task) => void;
-	onDelete: (t: Task) => void;
-}) {
-	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger
-				render={
-					<Button
-						variant='ghost'
-						size='icon'
-						className='size-8 text-muted-foreground hover:text-foreground'
-						aria-label={`Actions for ${task.title}`}
-					>
-						<MoreHorizontal className='size-4' aria-hidden='true' />
-					</Button>
-				}
-			/>
-			<DropdownMenuContent align='end' className='w-40'>
-				<DropdownMenuItem onClick={() => onEdit(task)}>
-					<Pencil className='size-4' aria-hidden='true' />
-					Edit
-				</DropdownMenuItem>
-				<DropdownMenuSeparator />
-				<DropdownMenuItem variant='destructive' onClick={() => onDelete(task)}>
-					<Trash2 className='size-4' aria-hidden='true' />
-					Delete
-				</DropdownMenuItem>
-			</DropdownMenuContent>
-		</DropdownMenu>
-	);
-}
+type PaginatedTaskTypes = Omit<PaginatedTasks, "items"> & { items: TaskType[] };
 
-let tasksStore: Task[] | null = null;
-let nextId = 100;
+let tasksStore: TaskType[] | null = null;
 
 function delay(ms = LATENCY_MS): Promise<void> {
 	return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-function loadTasks(): Task[] {
-	if (!tasksStore) tasksStore = [...INITIAL_TASKS];
+function loadTasks(): TaskType[] {
+	if (!tasksStore) {
+		tasksStore = INITIAL_TASKS.map((task) => ({
+			...task,
+			dueDate: task.dueDate ?? "",
+		}));
+	}
 	return tasksStore;
 }
 
 async function listTasks(params: {
 	page: number;
 	pageSize: number;
-}): Promise<PaginatedTasks> {
+}): Promise<PaginatedTaskTypes> {
 	await delay();
 	const { page, pageSize } = params;
 	const items = loadTasks();
@@ -192,35 +161,18 @@ async function getTaskSummary(): Promise<TaskSummary> {
 	};
 }
 
-async function createTask(input: TaskType): Promise<Task> {
-	await delay();
-	const now = new Date().toISOString();
-	const task: Task = {
-		id: `t${nextId++}`,
-		title: input.title.trim(),
-		description: input.description.trim(),
-		status: input.status as Task["status"],
-		priority: input.priority as Task["priority"],
-		dueDate: input.dueDate || null,
-		createdAt: now,
-		updatedAt: now,
-	};
-	tasksStore = [task, ...loadTasks()];
-	return task;
-}
-
-async function updateTask(id: string, input: TaskType): Promise<Task> {
+async function updateTask(id: string, input: TaskType): Promise<TaskType> {
 	await delay();
 	const items = loadTasks();
 	const index = items.findIndex((t) => t.id === id);
 	if (index === -1) throw new Error("Task not found");
-	const updated: Task = {
+	const updated: TaskType = {
 		...items[index],
 		title: input.title.trim(),
 		description: input.description.trim(),
-		status: input.status as Task["status"],
-		priority: input.priority as Task["priority"],
-		dueDate: input.dueDate || null,
+		status: input.status,
+		priority: input.priority,
+		dueDate: input.dueDate,
 		updatedAt: new Date().toISOString(),
 	};
 	const next = [...items];
@@ -279,14 +231,14 @@ export function TasksPage() {
 	const [buttonDisabled, setButtonDisabled] = useState<
 		Record<Buttons, boolean>
 	>({ addTask: false, editTask: false, deleteTask: false });
-	const [form, setForm] = useState<TaskType>(defaultTask);
+	const [addTaskForm, setAddTaskForm] = useState<TaskType>(defaultTask);
 	const [editingTask, setEditingTask] = useState<TaskType>(defaultTask);
 	const [selectedEditingTask, setSelectedEditingTask] =
 		useState<TaskType>(defaultTask);
 	const [selectedDeleteTask, setSelectedDeleteTask] =
 		useState<TaskType>(defaultTask);
-
-	const [list, setList] = useState<PaginatedTasks | null>(null);
+	const [tasks, setTasks] = useState<TaskType[]>([]);
+	const [list, setList] = useState<PaginatedTaskTypes | null>(null);
 	const [listLoading, setListLoading] = useState(true);
 	const [listError, setListError] = useState<string | null>(null);
 	const [summary, setSummary] = useState<TaskSummary>();
@@ -366,40 +318,44 @@ export function TasksPage() {
 		};
 	}, [reload]);
 
-	function changeDialogOpen(dialog: Dialogs, state: boolean) {
-		setDialogOpen((prevState) => ({ ...prevState, [dialog]: state }));
-	}
-
-	function changeButtonDisabled(button: Buttons, state: boolean) {
-		setButtonDisabled((prevState) => ({ ...prevState, [button]: state }));
-	}
-
-	function handleEditClick(task: Task) {
-		const selected: TaskType = { ...task, dueDate: task.dueDate ?? "" };
-		setEditingTask(selected);
-		setSelectedEditingTask(selected);
-		setForm(selected);
-		changeDialogOpen("editTask", true);
-	}
-
-	function handleDeleteClick(task: Task) {
-		setSelectedDeleteTask({ ...task, dueDate: task.dueDate ?? "" });
-		changeDialogOpen("deleteTask", true);
-	}
-
-	function addTask() {
-		if (!form.title.trim()) {
-			toast.error("Title is required.");
-			return;
-		}
+	function createTask() {
 		changeButtonDisabled("addTask", true);
-		createTask(form)
-			.then(() => {
-				changeDialogOpen("addTask", false);
-				refreshAll();
-				toast.success("Task created", {
-					description: "Your new task has been added.",
-				});
+		let { title, description, status, priority, dueDate } = addTaskForm;
+
+		// backend call to create task
+		axios
+			.post("/api/task", { title, description, status, priority, dueDate })
+			.then((response) => {
+				let { status: responseStatus, data } = response;
+				if (responseStatus == 201) {
+					let { taskId = "" } = data;
+
+					let newTask: TaskType = {
+						id: taskId,
+						title,
+						description,
+						status,
+						priority,
+						dueDate,
+						createdAt: new Date().toISOString(),
+						updatedAt: new Date().toISOString(),
+					};
+					setTasks((prevTasks) => [...prevTasks, newTask]);
+					toast.success("Task created", {
+						description: "Your task has been created.",
+					});
+					changeDialogOpen("addTask", false);
+					setAddTaskForm(defaultTask);
+					refreshAll();
+				} else if (responseStatus == 400) {
+					toast.error("Could not create task", {
+						description: "Please check your input and try again.",
+					});
+				} else {
+					toast.error("Could not create task", {
+						description: "Please check your input and try again.",
+					});
+				}
 			})
 			.catch(() => {
 				toast.error("Could not create task", {
@@ -409,10 +365,29 @@ export function TasksPage() {
 			.finally(() => changeButtonDisabled("addTask", false));
 	}
 
+	function changeDialogOpen(dialog: Dialogs, state: boolean) {
+		setDialogOpen((prevState) => ({ ...prevState, [dialog]: state }));
+	}
+
+	function changeButtonDisabled(button: Buttons, state: boolean) {
+		setButtonDisabled((prevState) => ({ ...prevState, [button]: state }));
+	}
+
+	function handleEditClick(task: TaskType) {
+		setEditingTask(task);
+		setSelectedEditingTask(task);
+		changeDialogOpen("editTask", true);
+	}
+
+	function handleDeleteClick(task: TaskType) {
+		setSelectedDeleteTask(task);
+		changeDialogOpen("deleteTask", true);
+	}
+
 	function editTask() {
 		if (!editingTask.id || !selectedEditingTask.id) return;
 		changeButtonDisabled("editTask", true);
-		updateTask(selectedEditingTask.id, form)
+		updateTask(selectedEditingTask.id, addTaskForm)
 			.then(() => {
 				changeDialogOpen("editTask", false);
 				setEditingTask(defaultTask);
@@ -437,6 +412,7 @@ export function TasksPage() {
 			.then(() => {
 				changeDialogOpen("deleteTask", false);
 				setSelectedDeleteTask(defaultTask);
+				setTasks((prevTasks) => prevTasks.filter((t) => t.id !== selectedDeleteTask.id));
 				refreshAll();
 				toast.success("Task deleted", {
 					description: "The task has been removed.",
@@ -450,7 +426,6 @@ export function TasksPage() {
 			.finally(() => changeButtonDisabled("deleteTask", false));
 	}
 
-	const tasks = list?.items ?? [];
 	const total = list?.total ?? 0;
 	const hasMore = (list?.page ?? page) < (list?.totalPages ?? 1);
 
@@ -932,11 +907,39 @@ export function TasksPage() {
 													</span>
 												</TableCell>
 												<TableCell className='pr-5 text-right'>
-													<TaskRowActions
-														task={task}
-														onEdit={handleEditClick}
-														onDelete={handleDeleteClick}
-													/>
+													<DropdownMenu>
+														<DropdownMenuTrigger
+															render={
+																<Button
+																	variant='ghost'
+																	size='icon'
+																	className='size-8 text-muted-foreground hover:text-foreground'
+																	aria-label={`Actions for ${task.title}`}
+																>
+																	<MoreHorizontal
+																		className='size-4'
+																		aria-hidden='true'
+																	/>
+																</Button>
+															}
+														/>
+														<DropdownMenuContent align='end' className='w-40'>
+															<DropdownMenuItem
+																onClick={() => handleEditClick(task)}
+															>
+																<Pencil className='size-4' aria-hidden='true' />
+																Edit
+															</DropdownMenuItem>
+															<DropdownMenuSeparator />
+															<DropdownMenuItem
+																variant='destructive'
+																onClick={() => handleDeleteClick(task)}
+															>
+																<Trash2 className='size-4' aria-hidden='true' />
+																Delete
+															</DropdownMenuItem>
+														</DropdownMenuContent>
+													</DropdownMenu>
 												</TableCell>
 											</TableRow>
 										);
@@ -966,11 +969,39 @@ export function TasksPage() {
 												)}
 											</div>
 											<div className='-mr-1 -mt-1 shrink-0'>
-												<TaskRowActions
-													task={task}
-													onEdit={handleEditClick}
-													onDelete={handleDeleteClick}
-												/>
+												<DropdownMenu>
+													<DropdownMenuTrigger
+														render={
+															<Button
+																variant='ghost'
+																size='icon'
+																className='size-8 text-muted-foreground hover:text-foreground'
+																aria-label={`Actions for ${task.title}`}
+															>
+																<MoreHorizontal
+																	className='size-4'
+																	aria-hidden='true'
+																/>
+															</Button>
+														}
+													/>
+													<DropdownMenuContent align='end' className='w-40'>
+														<DropdownMenuItem
+															onClick={() => handleEditClick(task)}
+														>
+															<Pencil className='size-4' aria-hidden='true' />
+															Edit
+														</DropdownMenuItem>
+														<DropdownMenuSeparator />
+														<DropdownMenuItem
+															variant='destructive'
+															onClick={() => handleDeleteClick(task)}
+														>
+															<Trash2 className='size-4' aria-hidden='true' />
+															Delete
+														</DropdownMenuItem>
+													</DropdownMenuContent>
+												</DropdownMenu>
 											</div>
 										</div>
 										<div className='mt-3 flex flex-wrap items-center gap-2'>
@@ -1029,10 +1060,10 @@ export function TasksPage() {
 			<AddTaskForm
 				dialogOpen={dialogOpen}
 				changeDialogOpen={changeDialogOpen}
-				onSubmit={addTask}
+				onSubmit={createTask}
 				buttonDisabled={buttonDisabled}
-				form={form}
-				setForm={setForm}
+				form={addTaskForm}
+				setForm={setAddTaskForm}
 			/>
 
 			<EditTaskForm
@@ -1040,8 +1071,8 @@ export function TasksPage() {
 				changeDialogOpen={changeDialogOpen}
 				onSubmit={editTask}
 				buttonDisabled={buttonDisabled}
-				form={form}
-				setForm={setForm}
+				form={addTaskForm}
+				setForm={setAddTaskForm}
 			/>
 
 			<Dialog

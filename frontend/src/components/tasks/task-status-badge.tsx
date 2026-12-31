@@ -1,8 +1,7 @@
 import { Badge } from "@/components/ui/badge"
-import type { TaskStatus } from "@/types"
 import { cn } from "@/lib/utils"
 
-const STATUS_CONFIG: Record<TaskStatus, { label: string; className: string; dot: string }> = {
+const STATUS_CONFIG: Record<string, { label: string; className: string; dot: string }> = {
   todo: {
     label: "To do",
     className: "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200",
@@ -20,8 +19,12 @@ const STATUS_CONFIG: Record<TaskStatus, { label: string; className: string; dot:
   },
 }
 
-export function TaskStatusBadge({ status, className }: { status: TaskStatus; className?: string }) {
-  const config = STATUS_CONFIG[status]
+export function TaskStatusBadge({ status, className }: { status: string; className?: string }) {
+  const config = STATUS_CONFIG[status] ?? {
+    label: status || "Unknown",
+    className: "border-border bg-muted text-muted-foreground",
+    dot: "bg-muted-foreground",
+  }
   return (
     <Badge variant="outline" className={cn("gap-1.5 px-2 py-0.5 font-medium", config.className, className)}>
       <span className={cn("size-1.5 rounded-full", config.dot)} aria-hidden="true" />
