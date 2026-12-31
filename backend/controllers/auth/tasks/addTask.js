@@ -2,19 +2,19 @@ const addTask = require("../../../models/tasks/addTask");
 const getUniqueId = require("../../../utils/methods/common/getUniqueId");
 
 module.exports = async (req, res) => {
-	const { title, description, taskStatus, priority, dueDate } = req.body;
-	const { id } = res.user;
+	const { id: userId } = req.user;
+	const { title, description, status, priority, dueDate } = req.body;
 
 	// Generate a unique task ID for the new task
-	let taskId = getUniqueId();
+	const taskId = getUniqueId();
 
 	// Insert the new task into the database
 	const task = await addTask({
-		userId: id,
-		taskId,
+		id: taskId,
+		userId,
 		title,
 		description,
-		taskStatus,
+		status,
 		priority,
 		dueDate,
 	});

@@ -3,11 +3,11 @@ const printError = require("../../utils/methods/common/printError");
 
 // Insert a new task in task_details and return the created row
 module.exports = async ({
+	id,
 	userId,
-	taskId,
 	title,
 	description,
-	taskStatus,
+	status,
 	priority,
 	dueDate,
 }) => {
@@ -18,17 +18,15 @@ module.exports = async ({
 				task_details (id, user_id, title, description, task_status, priority, due_date)
 			VALUES 
 				($1, $2, $3, $4, $5, $6, $7)
-			RETURNING 
-				id, user_id, title, description, task_status, priority, due_date, created_at, updated_at
 			`,
 			[
-				taskId,
+				id,
 				userId,
 				title,
-				description ?? null,
-				taskStatus ?? "pending",
+				description || null,
+				status ?? "todo",
 				priority ?? "medium",
-				dueDate ?? null,
+				dueDate || null,
 			],
 		);
 

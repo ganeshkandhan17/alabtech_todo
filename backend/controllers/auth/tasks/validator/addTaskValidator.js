@@ -1,6 +1,6 @@
 const { body, validationResult } = require("express-validator");
 
-module.exports = [
+module.exports = [	
 	body("title")
 		.trim()
 		.notEmpty()
@@ -12,18 +12,18 @@ module.exports = [
 		.trim()
 		.isString()
 		.withMessage("Description must be a string."),
-	body("task_status")
+	body("status")
 		.optional({ values: "falsy" })
-		.isIn(["pending", "todo", "in_progress", "done"])
+		.isIn(["todo", "in_progress", "done"])
 		.withMessage("Invalid task status."),
 	body("priority")
 		.optional({ values: "falsy" })
 		.isIn(["low", "medium", "high"])
 		.withMessage("Invalid priority."),
-	body("due_date")
+	body("dueDate")
 		.optional({ values: "falsy" })
 		.isISO8601()
-		.withMessage("Due date must be a valid date."),
+		.withMessage("Due date must be a valid date."),	
 	(req, res, next) => {
 		const errors = validationResult(req);
 		if (!errors.isEmpty()) {

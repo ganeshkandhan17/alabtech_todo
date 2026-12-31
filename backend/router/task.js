@@ -5,6 +5,6 @@ const addTask = require("../controllers/auth/tasks/addTask");
 
 router.use(requireAuth);
 
-router.post("/addTask", addTaskValidator, addTask);
+router.post("/", addTaskValidator, addTask);
 
 module.exports = router;

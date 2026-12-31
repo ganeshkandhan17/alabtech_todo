@@ -1,5 +1,7 @@
+const verifyJWTToken = require("../utils/methods/jwt/verifyJWTToken");
+
 module.exports = (req, res, next) => {
-	const token = req.cookies?.authToken;
+	const token = req.cookies?.authToken || req.cookies?.token;
 
 	//  Check if the token exists and verify it
 	const payload = token ? verifyJWTToken(token) : false;
@@ -10,7 +12,7 @@ module.exports = (req, res, next) => {
 	}
 
 	// Attach the payload to the request object for further use in the route handlers
-	res.user = payload || null;
+	req.user = payload;
 
 	// Proceed to the next middleware or route handler
 	next();
