@@ -334,6 +334,60 @@ export function TasksPage() {
 			.finally(() => changeButtonDisabled("deleteTask", false));
 	}
 
+	function editTask() {
+		changeButtonDisabled("editTask", true);
+
+		let { id, title, description, status, priority, dueDate } =
+			selectedEditingTask;
+		let {
+			title: newTitle,
+			description: newDescription,
+			status: newStatus,
+			priority: newPriority,
+			dueDate: newDueDate,
+		} = editingTask;
+
+		// If no changes were made, close the dialog and return
+		if (
+			title === newTitle &&
+			description === newDescription &&
+			status === newStatus &&
+			priority === newPriority &&
+			dueDate === newDueDate
+		) {
+			changeDialogOpen("editTask", false);
+			return;
+		}
+		// Backend call to edit task
+		axios
+			.put("/api/task", {
+				taskId: id,
+				title: newTitle,
+				description: newDescription,
+				status: newStatus,
+				priority: newPriority,
+				dueDate: newDueDate,
+			})
+			.then((response) => {
+				if (response.status === 200) {
+					changeDialogOpen("editTask", false);
+					setSelectedEditingTask(defaultTask);
+					setTasks((prevTasks) =>
+						prevTasks.map((t) => (t.id === id ? { ...editingTask } : t)),
+					);
+
+					toast.success("Task updated", {
+						description: "The task has been updated.",
+					});
+				} else {
+					toast.error("Could not update task", {
+						description: "Please try again.",
+					});
+				}
+			})
+			.finally(() => changeButtonDisabled("editTask", false));
+	}
+
 	function changeDialogOpen(dialog: Dialogs, state: boolean) {
 		setDialogOpen((prevState) => ({ ...prevState, [dialog]: state }));
 	}
@@ -359,27 +413,6 @@ export function TasksPage() {
 
 	function changeLoading(loadingType: Loadings, state: boolean) {
 		setLoading((prevState) => ({ ...prevState, [loadingType]: state }));
-	}
-
-	function editTask() {
-		if (!editingTask.id || !selectedEditingTask.id) return;
-		changeButtonDisabled("editTask", true);
-		updateTask(selectedEditingTask.id, addTaskForm)
-			.then(() => {
-				changeDialogOpen("editTask", false);
-				setEditingTask(defaultTask);
-				setSelectedEditingTask(defaultTask);
-
-				toast.success("Task updated", {
-					description: "Your changes have been saved.",
-				});
-			})
-			.catch(() => {
-				toast.error("Could not update task", {
-					description: "Please try again.",
-				});
-			})
-			.finally(() => changeButtonDisabled("editTask", false));
 	}
 
 	const total = tasks.length;
