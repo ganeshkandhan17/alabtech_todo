@@ -244,6 +244,7 @@ export function TasksPage() {
 					});
 					changeDialogOpen("addTask", false);
 					setAddTaskForm(defaultTask);
+					changeOffset(1);
 				} else if (responseStatus == 400) {
 					toast.error("Could not create task", {
 						description: "Please check your input and try again.",
@@ -319,7 +320,7 @@ export function TasksPage() {
 					setTasks((prevTasks) =>
 						prevTasks.filter((t) => t.id !== selectedDeleteTask.id),
 					);
-
+					changeOffset(-1);
 					toast.success("Task deleted", {
 						description: "The task has been removed.",
 					});
