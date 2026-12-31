@@ -19,6 +19,7 @@ module.exports = async ({ userId, limit, offset }) => {
 				task_details
 			WHERE 
 				user_id = $1
+				AND task_status != 'inactive'
 			ORDER BY 
 				created_at DESC, id DESC
 			LIMIT $2 OFFSET $3
