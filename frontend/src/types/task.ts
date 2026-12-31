@@ -1,3 +1,14 @@
+export interface TaskDBType {
+	id: string;
+	title: string;
+	description: string;
+	task_status: string;
+	priority: string;
+	due_date: string;
+	created_at: string;
+	updated_at: string;
+}
+
 export interface TaskType {
 	id: string;
 	title: string;

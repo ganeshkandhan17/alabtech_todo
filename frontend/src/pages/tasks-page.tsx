@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 
 import {
-	AlertCircle,
 	Calendar,
 	CheckCircle2,
 	ChevronDown,
@@ -66,21 +65,22 @@ import { TaskStatusBadge } from "@/components/tasks/task-status-badge";
 import { TaskPriorityBadge } from "@/components/tasks/task-priority-badge";
 import {
 	TaskListEmpty,
-	TaskListError,
 	TaskListSkeleton,
 } from "@/components/tasks/task-list-states";
 import { AddTaskForm } from "@/components/tasks/add-task-form";
 import { EditTaskForm } from "@/components/tasks/edit-task-form";
 import { INITIAL_TASKS } from "@/lib/mock-data";
 import { cn, formatDate, isOverdue } from "@/lib/utils";
-import type { PaginatedTasks, TaskFilters, TaskSummary } from "@/types";
+import type { TaskFilters, TaskSummary } from "@/types";
 import { type TaskType, defaultTask } from "@/types/task";
+import formatTask from "@/utils/functions/tasks/formatTask";
 import axios from "@/lib/axiosInstance";
 
 export type Dialogs = "addTask" | "editTask" | "deleteTask";
-export type Buttons = "addTask" | "editTask" | "deleteTask";
+export type Buttons = "addTask" | "editTask" | "deleteTask" | "loadMore";
+export type Loadings = "tasks" | "stats";
 
-const PAGE_SIZE = 8;
+const LIMIT = 1;
 const LATENCY_MS = 350;
 
 const STATUS_ITEMS = [
@@ -110,8 +110,6 @@ function labelFor(
 	return items.find((i) => i.value === value)?.label ?? value;
 }
 
-type PaginatedTaskTypes = Omit<PaginatedTasks, "items"> & { items: TaskType[] };
-
 let tasksStore: TaskType[] | null = null;
 
 function delay(ms = LATENCY_MS): Promise<void> {
@@ -126,39 +124,6 @@ function loadTasks(): TaskType[] {
 		}));
 	}
 	return tasksStore;
-}
-
-async function listTasks(params: {
-	page: number;
-	pageSize: number;
-}): Promise<PaginatedTaskTypes> {
-	await delay();
-	const { page, pageSize } = params;
-	const items = loadTasks();
-
-	const total = items.length;
-	const totalPages = Math.max(1, Math.ceil(total / pageSize));
-	const safePage = Math.min(Math.max(1, page), totalPages);
-	const start = (safePage - 1) * pageSize;
-	return {
-		items: items.slice(start, start + pageSize),
-		total,
-		page: safePage,
-		pageSize,
-		totalPages,
-	};
-}
-
-async function getTaskSummary(): Promise<TaskSummary> {
-	await delay(250);
-	const items = loadTasks();
-	return {
-		total: items.length,
-		todo: items.filter((t) => t.status === "todo").length,
-		inProgress: items.filter((t) => t.status === "in_progress").length,
-		done: items.filter((t) => t.status === "done").length,
-		overdue: items.filter((t) => isOverdue(t.dueDate, t.status)).length,
-	};
 }
 
 async function updateTask(id: string, input: TaskType): Promise<TaskType> {
@@ -187,7 +152,6 @@ async function deleteTask(id: string): Promise<void> {
 }
 
 export function TasksPage() {
-	const [page, setPage] = useState(1);
 	const [filters, setFilters] = useState<TaskFilters>({
 		search: "",
 		status: "all",
@@ -228,9 +192,13 @@ export function TasksPage() {
 		editTask: false,
 		deleteTask: false,
 	});
+	const [loading, setLoading] = useState<Record<Loadings, boolean>>({
+		tasks: true,
+		stats: true,
+	});
 	const [buttonDisabled, setButtonDisabled] = useState<
 		Record<Buttons, boolean>
-	>({ addTask: false, editTask: false, deleteTask: false });
+	>({ addTask: false, editTask: false, deleteTask: false, loadMore: false });
 	const [addTaskForm, setAddTaskForm] = useState<TaskType>(defaultTask);
 	const [editingTask, setEditingTask] = useState<TaskType>(defaultTask);
 	const [selectedEditingTask, setSelectedEditingTask] =
@@ -238,85 +206,14 @@ export function TasksPage() {
 	const [selectedDeleteTask, setSelectedDeleteTask] =
 		useState<TaskType>(defaultTask);
 	const [tasks, setTasks] = useState<TaskType[]>([]);
-	const [list, setList] = useState<PaginatedTaskTypes | null>(null);
-	const [listLoading, setListLoading] = useState(true);
-	const [listError, setListError] = useState<string | null>(null);
-	const [summary, setSummary] = useState<TaskSummary>();
-	const [summaryLoading, setSummaryLoading] = useState(true);
-	const [summaryError, setSummaryError] = useState(false);
-	const [reload, setReload] = useState(0);
-	const [isLoadingMore, setIsLoadingMore] = useState(false);
-
-	const refreshAll = () => {
-		setPage(1);
-		setReload((count) => count + 1);
-	};
+	const [summary] = useState<TaskSummary>();
+	const [offset, setOffset] = useState(0);
+	const [listEnd, setListEnd] = useState(false);
 
 	useEffect(() => {
-		let active = true;
-		setListError(null);
-		if (page === 1) {
-			setListLoading(true);
-		} else {
-			setIsLoadingMore(true);
-		}
-		listTasks({ page, pageSize: PAGE_SIZE })
-			.then((data) => {
-				if (!active) return;
-				if (page > 1) {
-					setList((prev) =>
-						prev
-							? {
-									...data,
-									items: [...prev.items, ...data.items],
-								}
-							: data,
-					);
-				} else {
-					setList(data);
-				}
-			})
-			.catch((err: unknown) => {
-				if (!active) return;
-				if (page > 1) {
-					toast.error("Could not load more tasks.", {
-						description: "Please try again.",
-					});
-				} else {
-					setListError(
-						err instanceof Error ? err.message : "Unable to load tasks.",
-					);
-				}
-			})
-			.finally(() => {
-				if (active) {
-					setListLoading(false);
-					setIsLoadingMore(false);
-				}
-			});
-		return () => {
-			active = false;
-		};
-	}, [page, reload]);
-
-	useEffect(() => {
-		let active = true;
-		setSummaryLoading(true);
-		setSummaryError(false);
-		getTaskSummary()
-			.then((data) => {
-				if (active) setSummary(data);
-			})
-			.catch(() => {
-				if (active) setSummaryError(true);
-			})
-			.finally(() => {
-				if (active) setSummaryLoading(false);
-			});
-		return () => {
-			active = false;
-		};
-	}, [reload]);
+		fetchTasks({ resetOffset: true });
+		changeOffset(LIMIT);
+	}, []);
 
 	function createTask() {
 		changeButtonDisabled("addTask", true);
@@ -346,7 +243,6 @@ export function TasksPage() {
 					});
 					changeDialogOpen("addTask", false);
 					setAddTaskForm(defaultTask);
-					refreshAll();
 				} else if (responseStatus == 400) {
 					toast.error("Could not create task", {
 						description: "Please check your input and try again.",
@@ -363,6 +259,48 @@ export function TasksPage() {
 				});
 			})
 			.finally(() => changeButtonDisabled("addTask", false));
+	}
+
+	function fetchTasks({ resetOffset }: { resetOffset?: boolean } = {}) {
+		changeButtonDisabled("loadMore", true);
+
+		// Backend call to fetch tasks
+		axios
+			.get("/api/task", {
+				params: { offset: resetOffset ? 0 : offset, limit: LIMIT },
+			})
+			.then((response) => {
+				let { status: responseStatus, data } = response;
+				// If the response is successful
+				if (responseStatus == 200) {
+					let { tasks } = data;
+					// If the number of tasks fetched is less than the limit, it means we have reached the end of the list
+					if (tasks.length < LIMIT) {
+						setListEnd(true);
+					}
+					let formatted = formatTask(tasks);
+					setTasks((prev) => [...prev, ...formatted]);
+					changeLoading("tasks", false);
+				}
+				// If any error occurs
+				else if (responseStatus == 400) {
+					toast.error("Could not fetch tasks", {
+						description: "Please check your request and try again.",
+					});
+				} else {
+					toast.error("Could not fetch tasks", {
+						description: "Please try again.",
+					});
+				}
+			})
+			.catch(() => {
+				toast.error("Could not fetch tasks", {
+					description: "Please try again.",
+				});
+			})
+			.finally(() => {
+				changeButtonDisabled("loadMore", false);
+			});
 	}
 
 	function changeDialogOpen(dialog: Dialogs, state: boolean) {
@@ -384,6 +322,14 @@ export function TasksPage() {
 		changeDialogOpen("deleteTask", true);
 	}
 
+	function changeOffset(byValue: number) {
+		setOffset((prevOffset) => prevOffset + byValue);
+	}
+
+	function changeLoading(loadingType: Loadings, state: boolean) {
+		setLoading((prevState) => ({ ...prevState, [loadingType]: state }));
+	}
+
 	function editTask() {
 		if (!editingTask.id || !selectedEditingTask.id) return;
 		changeButtonDisabled("editTask", true);
@@ -392,7 +338,7 @@ export function TasksPage() {
 				changeDialogOpen("editTask", false);
 				setEditingTask(defaultTask);
 				setSelectedEditingTask(defaultTask);
-				refreshAll();
+
 				toast.success("Task updated", {
 					description: "Your changes have been saved.",
 				});
@@ -412,8 +358,10 @@ export function TasksPage() {
 			.then(() => {
 				changeDialogOpen("deleteTask", false);
 				setSelectedDeleteTask(defaultTask);
-				setTasks((prevTasks) => prevTasks.filter((t) => t.id !== selectedDeleteTask.id));
-				refreshAll();
+				setTasks((prevTasks) =>
+					prevTasks.filter((t) => t.id !== selectedDeleteTask.id),
+				);
+
 				toast.success("Task deleted", {
 					description: "The task has been removed.",
 				});
@@ -426,8 +374,7 @@ export function TasksPage() {
 			.finally(() => changeButtonDisabled("deleteTask", false));
 	}
 
-	const total = list?.total ?? 0;
-	const hasMore = (list?.page ?? page) < (list?.totalPages ?? 1);
+	const total = tasks.length;
 
 	const summaryItems = [
 		{
@@ -481,80 +428,51 @@ export function TasksPage() {
 			</div>
 
 			{/* Summary cards */}
-			{summaryError ? (
-				<div className='rounded-xl border border-destructive/20 bg-destructive/5 p-4'>
-					<div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-						<div className='flex items-start gap-3'>
-							<AlertCircle
-								className='mt-0.5 size-4 text-destructive'
-								aria-hidden='true'
-							/>
-							<div>
-								<p className='text-sm font-medium text-foreground'>
-									Couldn't load summary
-								</p>
-								<p className='text-sm text-muted-foreground'>
-									The task list is still available below.
-								</p>
-							</div>
-						</div>
-						<Button
-							variant='outline'
-							size='sm'
-							onClick={refreshAll}
-							className='w-fit'
-						>
-							Retry
-						</Button>
-					</div>
-				</div>
-			) : (
-				<div
-					className='grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4'
-					role='region'
-					aria-label='Task summary'
-				>
-					{summaryItems.map((item) => (
-						<Card key={item.label} className='border-border/80 shadow-none'>
-							<CardContent className='p-4 sm:p-5'>
-								{summaryLoading ? (
-									<div className='space-y-3'>
-										<div className='flex items-center justify-between gap-3'>
-											<Skeleton className='h-4 w-20' />
-											<Skeleton className='size-8 rounded-lg' />
-										</div>
-										<Skeleton className='h-8 w-12' />
+			<div
+				className='grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4'
+				role='region'
+				aria-label='Task summary'
+			>
+				{summaryItems.map((item) => (
+					<Card key={item.label} className='border-border/80 shadow-none'>
+						<CardContent className='p-4 sm:p-5'>
+							{loading.stats ? (
+								<div className='space-y-3'>
+									<div className='flex items-center justify-between gap-3'>
+										<Skeleton className='h-4 w-20' />
+										<Skeleton className='size-8 rounded-lg' />
 									</div>
-								) : (
-									<div className='flex items-start justify-between gap-3'>
-										<div className='min-w-0'>
-											<p className='text-sm text-muted-foreground'>
-												{item.label}
-											</p>
-											<p className='mt-2 font-heading text-2xl font-semibold tracking-tight text-foreground'>
-												{item.value}
-											</p>
-										</div>
-										<div
-											className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${item.iconClass}`}
-										>
-											<item.icon className='size-4' aria-hidden='true' />
-										</div>
+									<Skeleton className='h-8 w-12' />
+								</div>
+							) : (
+								<div className='flex items-start justify-between gap-3'>
+									<div className='min-w-0'>
+										<p className='text-sm text-muted-foreground'>
+											{item.label}
+										</p>
+										<p className='mt-2 font-heading text-2xl font-semibold tracking-tight text-foreground'>
+											{item.value}
+										</p>
 									</div>
-								)}
-							</CardContent>
-						</Card>
-					))}
-					{!summaryLoading && summary && summary.overdue > 0 && (
-						<p className='col-span-2 text-xs text-muted-foreground lg:col-span-4'>
-							<span className='font-medium text-amber-700 dark:text-amber-300'>
-								{summary.overdue} overdue
-							</span>{" "}
-							task{summary.overdue === 1 ? "" : "s"} need attention.
-						</p>
-					)}
-				</div>
-			)}
+									<div
+										className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${item.iconClass}`}
+									>
+										<item.icon className='size-4' aria-hidden='true' />
+									</div>
+								</div>
+							)}
+						</CardContent>
+					</Card>
+				))}
+				{!loading.stats && summary && summary.overdue > 0 && (
+					<p className='col-span-2 text-xs text-muted-foreground lg:col-span-4'>
+						<span className='font-medium text-amber-700 dark:text-amber-300'>
+							{summary.overdue} overdue
+						</span>{" "}
+						task{summary.overdue === 1 ? "" : "s"} need attention.
+					</p>
+				)}
+			</div>
 
 			{/* Filters bar */}
 			<div className='flex flex-col gap-3'>
@@ -829,7 +747,7 @@ export function TasksPage() {
 								Tasks
 							</h2>
 							<p className='mt-0.5 text-sm text-muted-foreground'>
-								{listLoading
+								{loading.tasks
 									? "Loading tasks..."
 									: `${total} task${total === 1 ? "" : "s"}`}
 							</p>
@@ -837,13 +755,8 @@ export function TasksPage() {
 					</div>
 				</div>
 
-				{listLoading ? (
+				{loading.tasks ? (
 					<TaskListSkeleton />
-				) : listError ? (
-					<TaskListError
-						message={listError ?? undefined}
-						onRetry={refreshAll}
-					/>
 				) : tasks.length === 0 ? (
 					<TaskListEmpty
 						type={hasActiveFilters ? "no-results" : "no-tasks"}
@@ -1027,16 +940,21 @@ export function TasksPage() {
 							})}
 						</div>
 
-						{hasMore && (
-							<div className='flex justify-center border-t border-border px-4 py-4 sm:px-5'>
+						<div className='flex justify-center border-t border-border px-4 py-4 sm:px-5'>
+							{listEnd ? (
+								<p className='text-sm text-muted-foreground'>You've reached the end of the list.</p>
+							) : (
 								<Button
 									variant='outline'
 									size='sm'
 									className='h-9 gap-1.5'
-									onClick={() => setPage((p) => p + 1)}
-									disabled={isLoadingMore}
+									onClick={() => {
+										fetchTasks();
+										changeOffset(LIMIT);
+									}}
+									disabled={buttonDisabled.loadMore}
 								>
-									{isLoadingMore ? (
+									{buttonDisabled.loadMore ? (
 										<>
 											<Loader2
 												className='size-4 animate-spin'
@@ -1051,8 +969,8 @@ export function TasksPage() {
 										</>
 									)}
 								</Button>
-							</div>
-						)}
+							)}
+						</div>
 					</>
 				)}
 			</Card>
@@ -1071,8 +989,8 @@ export function TasksPage() {
 				changeDialogOpen={changeDialogOpen}
 				onSubmit={editTask}
 				buttonDisabled={buttonDisabled}
-				form={addTaskForm}
-				setForm={setAddTaskForm}
+				form={editingTask}
+				setForm={setEditingTask}
 			/>
 
 			<Dialog
