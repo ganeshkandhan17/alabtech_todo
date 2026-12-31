@@ -80,7 +80,8 @@ export type Dialogs = "addTask" | "editTask" | "deleteTask";
 export type Buttons = "addTask" | "editTask" | "deleteTask" | "loadMore";
 export type Loadings = "tasks" | "stats";
 
-const LIMIT = 1;
+const LIMIT = Number(import.meta.env.VITE_LIMIT);
+console.log("LIMIT", LIMIT);
 const LATENCY_MS = 350;
 
 const STATUS_ITEMS = [
@@ -303,6 +304,36 @@ export function TasksPage() {
 			});
 	}
 
+	function deleteTask() {
+		changeButtonDisabled("deleteTask", true);
+		let { id } = selectedDeleteTask;
+
+		// Backend call to delete task
+		axios
+			.delete(`/api/task`, { params: { taskId: id } })
+			.then((response) => {
+				// If task deleted
+				if (response.status === 200) {
+					changeDialogOpen("deleteTask", false);
+					setSelectedDeleteTask(defaultTask);
+					setTasks((prevTasks) =>
+						prevTasks.filter((t) => t.id !== selectedDeleteTask.id),
+					);
+
+					toast.success("Task deleted", {
+						description: "The task has been removed.",
+					});
+				}
+				// If error occurs while deleting task
+				else {
+					toast.error("Could not delete task", {
+						description: "Please try again.",
+					});
+				}
+			})
+			.finally(() => changeButtonDisabled("deleteTask", false));
+	}
+
 	function changeDialogOpen(dialog: Dialogs, state: boolean) {
 		setDialogOpen((prevState) => ({ ...prevState, [dialog]: state }));
 	}
@@ -349,29 +380,6 @@ export function TasksPage() {
 				});
 			})
 			.finally(() => changeButtonDisabled("editTask", false));
-	}
-
-	function deleteSelectedTask() {
-		if (!selectedDeleteTask.id) return;
-		changeButtonDisabled("deleteTask", true);
-		deleteTask(selectedDeleteTask.id)
-			.then(() => {
-				changeDialogOpen("deleteTask", false);
-				setSelectedDeleteTask(defaultTask);
-				setTasks((prevTasks) =>
-					prevTasks.filter((t) => t.id !== selectedDeleteTask.id),
-				);
-
-				toast.success("Task deleted", {
-					description: "The task has been removed.",
-				});
-			})
-			.catch(() => {
-				toast.error("Could not delete task", {
-					description: "Please try again.",
-				});
-			})
-			.finally(() => changeButtonDisabled("deleteTask", false));
 	}
 
 	const total = tasks.length;
@@ -942,7 +950,9 @@ export function TasksPage() {
 
 						<div className='flex justify-center border-t border-border px-4 py-4 sm:px-5'>
 							{listEnd ? (
-								<p className='text-sm text-muted-foreground'>You've reached the end of the list.</p>
+								<p className='text-sm text-muted-foreground'>
+									You've reached the end of the list.
+								</p>
 							) : (
 								<Button
 									variant='outline'
@@ -1021,7 +1031,7 @@ export function TasksPage() {
 						</Button>
 						<Button
 							variant='destructive'
-							onClick={deleteSelectedTask}
+							onClick={deleteTask}
 							disabled={buttonDisabled.deleteTask}
 						>
 							{buttonDisabled.deleteTask ? "Deleting..." : "Delete task"}
