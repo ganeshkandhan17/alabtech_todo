@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-
+import { useEffect, useState, useRef } from "react";
 import {
 	Calendar,
 	CheckCircle2,
@@ -69,9 +68,10 @@ import {
 } from "@/components/tasks/task-list-states";
 import { AddTaskForm } from "@/components/tasks/add-task-form";
 import { EditTaskForm } from "@/components/tasks/edit-task-form";
-import { INITIAL_TASKS } from "@/lib/mock-data";
+
 import { cn, formatDate, isOverdue } from "@/lib/utils";
-import type { TaskFilters, TaskSummary } from "@/types";
+import { useDebounce } from "@/hooks/debouncer";
+import type { TaskSummary } from "@/types";
 import { type TaskType, defaultTask } from "@/types/task";
 import formatTask from "@/utils/functions/tasks/formatTask";
 import axios from "@/lib/axiosInstance";
@@ -81,8 +81,6 @@ export type Buttons = "addTask" | "editTask" | "deleteTask" | "loadMore";
 export type Loadings = "tasks" | "stats";
 
 const LIMIT = Number(import.meta.env.VITE_LIMIT);
-console.log("LIMIT", LIMIT);
-const LATENCY_MS = 350;
 
 const STATUS_ITEMS = [
 	{ value: "all", label: "All statuses" },
@@ -111,83 +109,12 @@ function labelFor(
 	return items.find((i) => i.value === value)?.label ?? value;
 }
 
-let tasksStore: TaskType[] | null = null;
-
-function delay(ms = LATENCY_MS): Promise<void> {
-	return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
-
-function loadTasks(): TaskType[] {
-	if (!tasksStore) {
-		tasksStore = INITIAL_TASKS.map((task) => ({
-			...task,
-			dueDate: task.dueDate ?? "",
-		}));
-	}
-	return tasksStore;
-}
-
-async function updateTask(id: string, input: TaskType): Promise<TaskType> {
-	await delay();
-	const items = loadTasks();
-	const index = items.findIndex((t) => t.id === id);
-	if (index === -1) throw new Error("Task not found");
-	const updated: TaskType = {
-		...items[index],
-		title: input.title.trim(),
-		description: input.description.trim(),
-		status: input.status,
-		priority: input.priority,
-		dueDate: input.dueDate,
-		updatedAt: new Date().toISOString(),
-	};
-	const next = [...items];
-	next[index] = updated;
-	tasksStore = next;
-	return updated;
-}
-
-async function deleteTask(id: string): Promise<void> {
-	await delay();
-	tasksStore = loadTasks().filter((t) => t.id !== id);
-}
-
 export function TasksPage() {
-	const [filters, setFilters] = useState<TaskFilters>({
-		search: "",
-		status: "all",
-		priority: "all",
-		sort: "newest",
-	});
 	const [searchInput, setSearchInput] = useState("");
-
-	useEffect(() => {
-		const handle = window.setTimeout(() => {
-			setFilters((prev) => ({ ...prev, search: searchInput }));
-		}, 300);
-		return () => window.clearTimeout(handle);
-	}, [searchInput]);
-
-	const updateFilters = (patch: Partial<TaskFilters>) => {
-		setFilters((prev) => ({ ...prev, ...patch }));
-	};
-
-	const clearFilters = () => {
-		setSearchInput("");
-		setFilters({ search: "", status: "all", priority: "all", sort: "newest" });
-	};
-
-	const hasActiveFilters =
-		filters.search.trim().length > 0 ||
-		filters.status !== "all" ||
-		filters.priority !== "all" ||
-		filters.sort !== "newest";
-
-	const activeFilterCount =
-		(filters.status !== "all" ? 1 : 0) +
-		(filters.priority !== "all" ? 1 : 0) +
-		(filters.sort !== "newest" ? 1 : 0);
-
+	const [searchFilter, setSearchFilter] = useDebounce(searchInput, 300);
+	const [statusFilter, setStatusFilter] = useState("all");
+	const [priorityFilter, setPriorityFilter] = useState("all");
+	const [sortBy, setSortBy] = useState("newest");
 	const [dialogOpen, setDialogOpen] = useState<Record<Dialogs, boolean>>({
 		addTask: false,
 		editTask: false,
@@ -210,10 +137,19 @@ export function TasksPage() {
 	const [summary] = useState<TaskSummary>();
 	const [offset, setOffset] = useState(0);
 	const [listEnd, setListEnd] = useState(false);
+	const initialFetch = useRef<boolean>(true);
+
+	useEffect(() => {
+		if (initialFetch.current) return;
+		filterChangeReset();
+		fetchTasks({ resetOffset: true });
+		changeOffset(LIMIT);
+	}, [statusFilter, priorityFilter, sortBy, searchFilter]);
 
 	useEffect(() => {
 		fetchTasks({ resetOffset: true });
 		changeOffset(LIMIT);
+		initialFetch.current = false;
 	}, []);
 
 	function createTask() {
@@ -269,7 +205,14 @@ export function TasksPage() {
 		// Backend call to fetch tasks
 		axios
 			.get("/api/task", {
-				params: { offset: resetOffset ? 0 : offset, limit: LIMIT },
+				params: {
+					offset: resetOffset ? 0 : offset,
+					limit: LIMIT,
+					priorityFilter,
+					statusFilter,
+					sortBy,
+					searchFilter,
+				},
 			})
 			.then((response) => {
 				let { status: responseStatus, data } = response;
@@ -416,6 +359,32 @@ export function TasksPage() {
 		setLoading((prevState) => ({ ...prevState, [loadingType]: state }));
 	}
 
+	function clearFilters() {
+		setSearchInput("");
+		setStatusFilter("all");
+		setPriorityFilter("all");
+		setSortBy("newest");
+		setSearchFilter("");
+	}
+
+	function filterChangeReset() {
+		setTasks([]);
+		setListEnd(false);
+		setOffset(0);
+		setLoading((prevState) => ({ ...prevState, tasks: true }));
+	}
+
+	const hasActiveFilters =
+		searchInput.trim().length > 0 ||
+		statusFilter !== "all" ||
+		priorityFilter !== "all" ||
+		sortBy !== "newest";
+
+	const activeFilterCount =
+		(statusFilter !== "all" ? 1 : 0) +
+		(priorityFilter !== "all" ? 1 : 0) +
+		(sortBy !== "newest" ? 1 : 0);
+
 	const total = tasks.length;
 
 	const summaryItems = [
@@ -526,7 +495,11 @@ export function TasksPage() {
 						/>
 						<Input
 							value={searchInput}
-							onChange={(e) => setSearchInput(e.target.value)}
+							onChange={(e) => {
+								setSearchInput(e.target.value);
+								changeLoading("tasks", true);
+							}}
+							maxLength={250}
 							placeholder='Search tasks...'
 							aria-label='Search tasks'
 							className='h-10 pl-9 pr-9'
@@ -546,17 +519,15 @@ export function TasksPage() {
 					{/* Desktop filters */}
 					<div className='hidden items-center gap-2 md:flex'>
 						<Select
-							value={filters.status}
-							onValueChange={(v) =>
-								v && updateFilters({ status: v as TaskFilters["status"] })
-							}
+							value={statusFilter}
+							onValueChange={(v) => v && setStatusFilter(v)}
 						>
 							<SelectTrigger
 								className='h-10 w-[150px] bg-background'
 								aria-label='Filter by status'
 							>
 								<SelectValue>
-									{labelFor(STATUS_ITEMS, filters.status)}
+									{labelFor(STATUS_ITEMS, statusFilter)}
 								</SelectValue>
 							</SelectTrigger>
 							<SelectContent>
@@ -571,17 +542,15 @@ export function TasksPage() {
 						</Select>
 
 						<Select
-							value={filters.priority}
-							onValueChange={(v) =>
-								v && updateFilters({ priority: v as TaskFilters["priority"] })
-							}
+							value={priorityFilter}
+							onValueChange={(v) => v && setPriorityFilter(v)}
 						>
 							<SelectTrigger
 								className='h-10 w-[150px] bg-background'
 								aria-label='Filter by priority'
 							>
 								<SelectValue>
-									{labelFor(PRIORITY_ITEMS, filters.priority)}
+									{labelFor(PRIORITY_ITEMS, priorityFilter)}
 								</SelectValue>
 							</SelectTrigger>
 							<SelectContent>
@@ -595,17 +564,12 @@ export function TasksPage() {
 							</SelectContent>
 						</Select>
 
-						<Select
-							value={filters.sort}
-							onValueChange={(v) =>
-								v && updateFilters({ sort: v as TaskFilters["sort"] })
-							}
-						>
+						<Select value={sortBy} onValueChange={(v) => v && setSortBy(v)}>
 							<SelectTrigger
 								className='h-10 w-[150px] bg-background'
 								aria-label='Sort tasks'
 							>
-								<SelectValue>{labelFor(SORT_ITEMS, filters.sort)}</SelectValue>
+								<SelectValue>{labelFor(SORT_ITEMS, sortBy)}</SelectValue>
 							</SelectTrigger>
 							<SelectContent>
 								<SelectGroup>
@@ -669,18 +633,15 @@ export function TasksPage() {
 									<div className='space-y-2'>
 										<Label>Status</Label>
 										<Select
-											value={filters.status}
-											onValueChange={(v) =>
-												v &&
-												updateFilters({ status: v as TaskFilters["status"] })
-											}
+											value={statusFilter}
+											onValueChange={(v) => v && setStatusFilter(v)}
 										>
 											<SelectTrigger
 												className='h-10 w-full bg-background'
 												aria-label='Filter by status'
 											>
 												<SelectValue>
-													{labelFor(STATUS_ITEMS, filters.status)}
+													{labelFor(STATUS_ITEMS, statusFilter)}
 												</SelectValue>
 											</SelectTrigger>
 											<SelectContent>
@@ -697,20 +658,15 @@ export function TasksPage() {
 									<div className='space-y-2'>
 										<Label>Priority</Label>
 										<Select
-											value={filters.priority}
-											onValueChange={(v) =>
-												v &&
-												updateFilters({
-													priority: v as TaskFilters["priority"],
-												})
-											}
+											value={priorityFilter}
+											onValueChange={(v) => v && setPriorityFilter(v)}
 										>
 											<SelectTrigger
 												className='h-10 w-full bg-background'
 												aria-label='Filter by priority'
 											>
 												<SelectValue>
-													{labelFor(PRIORITY_ITEMS, filters.priority)}
+													{labelFor(PRIORITY_ITEMS, priorityFilter)}
 												</SelectValue>
 											</SelectTrigger>
 											<SelectContent>
@@ -727,17 +683,15 @@ export function TasksPage() {
 									<div className='space-y-2'>
 										<Label>Sort by</Label>
 										<Select
-											value={filters.sort}
-											onValueChange={(v) =>
-												v && updateFilters({ sort: v as TaskFilters["sort"] })
-											}
+											value={sortBy}
+											onValueChange={(v) => v && setSortBy(v)}
 										>
 											<SelectTrigger
 												className='h-10 w-full bg-background'
 												aria-label='Sort tasks'
 											>
 												<SelectValue>
-													{labelFor(SORT_ITEMS, filters.sort)}
+													{labelFor(SORT_ITEMS, sortBy)}
 												</SelectValue>
 											</SelectTrigger>
 											<SelectContent>
