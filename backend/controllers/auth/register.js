@@ -4,7 +4,8 @@ const isUserExist = require("../../models/userAccounts/isUserExist");
 const createUser = require("../../models/auth/register");
 const getUserId = require("../../utils/methods/common/getUserId");
 
-const COOKIE_NAME = "authToken";
+const COOKIE_NAME = process.env.AUTH_TOKEN_KEY;
+const LOGGED_IN_COOKIE = process.env.IS_LOGGED_IN_KEY;
 
 module.exports = async (req, res) => {
 	const { name, email, password } = req.body;
@@ -52,6 +53,12 @@ module.exports = async (req, res) => {
 		.status(201)
 		.cookie(COOKIE_NAME, token, {
 			httpOnly: true,
+			sameSite: "lax",
+			secure: process.env.COOKIE_SECURE === "true",
+			maxAge: 6 * 30 * 24 * 60 * 60 * 1000,
+		})
+		.cookie(LOGGED_IN_COOKIE, "true", {
+			httpOnly: false,
 			sameSite: "lax",
 			secure: process.env.COOKIE_SECURE === "true",
 			maxAge: 6 * 30 * 24 * 60 * 60 * 1000,

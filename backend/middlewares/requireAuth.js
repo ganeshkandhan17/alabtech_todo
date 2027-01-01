@@ -1,7 +1,7 @@
 const verifyJWTToken = require("../utils/methods/jwt/verifyJWTToken");
 
 module.exports = (req, res, next) => {
-	const token = req.cookies?.authToken || req.cookies?.token;
+	const token = req.cookies?.[process.env.AUTH_TOKEN_KEY];
 
 	//  Check if the token exists and verify it
 	const payload = token ? verifyJWTToken(token) : false;
