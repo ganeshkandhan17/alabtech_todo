@@ -32,14 +32,6 @@ export interface TaskFilters {
   sort: "newest" | "due_date" | "priority"
 }
 
-export interface TaskSummary {
-  total: number
-  todo: number
-  inProgress: number
-  done: number
-  overdue: number
-}
-
 export interface PaginatedTasks {
   items: Task[]
   total: number

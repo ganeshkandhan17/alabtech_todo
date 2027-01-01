@@ -71,9 +71,9 @@ import { EditTaskForm } from "@/components/tasks/edit-task-form";
 
 import { cn, formatDate, isOverdue } from "@/lib/utils";
 import { useDebounce } from "@/hooks/debouncer";
-import type { TaskSummary } from "@/types";
-import { type TaskType, defaultTask } from "@/types/task";
+import { type StatsType, type TaskType, defaultTask } from "@/types/task";
 import formatTask from "@/utils/functions/tasks/formatTask";
+import formatStats from "@/utils/functions/tasks/formatStats";
 import axios from "@/lib/axiosInstance";
 
 export type Dialogs = "addTask" | "editTask" | "deleteTask";
@@ -134,7 +134,7 @@ export function TasksPage() {
 	const [selectedDeleteTask, setSelectedDeleteTask] =
 		useState<TaskType>(defaultTask);
 	const [tasks, setTasks] = useState<TaskType[]>([]);
-	const [summary] = useState<TaskSummary>();
+	const [stats, setStats] = useState<StatsType>();
 	const [offset, setOffset] = useState(0);
 	const [listEnd, setListEnd] = useState(false);
 	const initialFetch = useRef<boolean>(true);
@@ -148,6 +148,7 @@ export function TasksPage() {
 
 	useEffect(() => {
 		fetchTasks({ resetOffset: true });
+		fetchStats();
 		changeOffset(LIMIT);
 		initialFetch.current = false;
 	}, []);
@@ -178,6 +179,7 @@ export function TasksPage() {
 					toast.success("Task created", {
 						description: "Your task has been created.",
 					});
+					fetchStats();
 					changeDialogOpen("addTask", false);
 					setAddTaskForm(defaultTask);
 					changeOffset(1);
@@ -248,6 +250,40 @@ export function TasksPage() {
 			});
 	}
 
+	function fetchStats() {
+		// Backend call to fetch stats
+		axios
+			.get("/api/task/stats")
+			.then((response) => {
+				let { status: responseStatus, data } = response;
+				// If the response is successful
+				if (responseStatus == 200) {
+					let { stats } = data;
+					let formatted = formatStats(stats);
+					setStats(formatted);
+					fetchStats();
+				}
+				// If any error occurs
+				else if (responseStatus == 400) {
+					toast.error("Could not fetch stats", {
+						description: "Please check your request and try again.",
+					});
+				} else {
+					toast.error("Could not fetch stats", {
+						description: "Please try again.",
+					});
+				}
+			})
+			.catch(() => {
+				toast.error("Could not fetch stats", {
+					description: "Please try again.",
+				});
+			})
+			.finally(() => {
+				changeLoading("stats", false);
+			});
+	}
+
 	function deleteTask() {
 		changeButtonDisabled("deleteTask", true);
 		let { id } = selectedDeleteTask;
@@ -263,6 +299,7 @@ export function TasksPage() {
 					setTasks((prevTasks) =>
 						prevTasks.filter((t) => t.id !== selectedDeleteTask.id),
 					);
+					fetchStats();
 					changeOffset(-1);
 					toast.success("Task deleted", {
 						description: "The task has been removed.",
@@ -387,30 +424,30 @@ export function TasksPage() {
 
 	const total = tasks.length;
 
-	const summaryItems = [
+	const statsItems = [
 		{
 			label: "Total tasks",
-			value: summary?.total ?? 0,
+			value: stats?.total ?? 0,
 			icon: ListTodo,
 			iconClass: "text-primary bg-primary/10",
 		},
 		{
 			label: "To do",
-			value: summary?.todo ?? 0,
+			value: stats?.todo ?? 0,
 			icon: Circle,
 			iconClass:
 				"text-slate-600 bg-slate-100 dark:text-slate-300 dark:bg-slate-800",
 		},
 		{
 			label: "In progress",
-			value: summary?.inProgress ?? 0,
+			value: stats?.inProgress ?? 0,
 			icon: Timer,
 			iconClass:
 				"text-amber-700 bg-amber-100 dark:text-amber-300 dark:bg-amber-950/50",
 		},
 		{
 			label: "Done",
-			value: summary?.done ?? 0,
+			value: stats?.done ?? 0,
 			icon: CheckCircle2,
 			iconClass:
 				"text-emerald-700 bg-emerald-100 dark:text-emerald-300 dark:bg-emerald-950/50",
@@ -444,7 +481,7 @@ export function TasksPage() {
 				role='region'
 				aria-label='Task summary'
 			>
-				{summaryItems.map((item) => (
+				{statsItems.map((item) => (
 					<Card key={item.label} className='border-border/80 shadow-none'>
 						<CardContent className='p-4 sm:p-5'>
 							{loading.stats ? (
@@ -475,12 +512,12 @@ export function TasksPage() {
 						</CardContent>
 					</Card>
 				))}
-				{!loading.stats && summary && summary.overdue > 0 && (
+				{!loading.stats && stats && stats.overdue > 0 && (
 					<p className='col-span-2 text-xs text-muted-foreground lg:col-span-4'>
 						<span className='font-medium text-amber-700 dark:text-amber-300'>
-							{summary.overdue} overdue
+							{stats.overdue} overdue
 						</span>{" "}
-						task{summary.overdue === 1 ? "" : "s"} need attention.
+						task{stats.overdue === 1 ? "" : "s"} need attention.
 					</p>
 				)}
 			</div>

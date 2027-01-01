@@ -20,6 +20,22 @@ export interface TaskType {
 	updatedAt: string;
 }
 
+export interface StatsDBType {
+	total: number;
+	todo: number;
+	in_progress: number;
+	done: number;
+	overdue: number;
+}
+
+export interface StatsType {
+	total: number;
+	todo: number;
+	inProgress: number;
+	done: number;
+	overdue: number;
+}
+
 export let defaultTask: TaskType = {
 	id: "",
 	title: "",
