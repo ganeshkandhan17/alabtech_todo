@@ -5,6 +5,7 @@ import {
   useState,
 } from "react"
 import type { User } from "@/types"
+import axios from "@/lib/axiosInstance"
 
 interface MainContextValue {
   user: User | null
@@ -21,8 +22,13 @@ export function MainContextProvider({ children }: { children: React.ReactNode })
   const [isLoading, setIsLoading] = useState(true)
 
   const logout = () => {
-    setUser(null)
-    setIsLoading(false)
+    axios
+      .post("/api/auth/logout")
+      .catch(() => undefined)
+      .finally(() => {
+        setUser(null)
+        setIsLoading(false)
+      })
   }
 
   const value = useMemo(

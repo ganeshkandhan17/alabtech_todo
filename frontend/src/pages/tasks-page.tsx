@@ -261,7 +261,6 @@ export function TasksPage() {
 					let { stats } = data;
 					let formatted = formatStats(stats);
 					setStats(formatted);
-					fetchStats();
 				}
 				// If any error occurs
 				else if (responseStatus == 400) {

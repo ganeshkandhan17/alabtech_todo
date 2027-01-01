@@ -20,7 +20,7 @@ export function RegisterPage() {
 	const navigate = useNavigate();
 	const [showPassword, setShowPassword] = useState(false);
 	const [showConfirm, setShowConfirm] = useState(false);
-	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [buttonDisabled, setButtonDisabled] = useState(false);
 	const [values, setValues] = useState<FormValues>({
 		name: "",
 		email: "",
@@ -47,7 +47,7 @@ export function RegisterPage() {
 						"Unable to create account. Please try again.",
 				);
 			})
-			.finally(() => setIsSubmitting(false));
+			.finally(() => setButtonDisabled(false));
 	}
 
 	const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -56,7 +56,7 @@ export function RegisterPage() {
 			toast.error("Passwords do not match.");
 			return;
 		}
-		setIsSubmitting(true);
+		setButtonDisabled(true);
 		registerUser(values);
 	};
 
@@ -171,8 +171,8 @@ export function RegisterPage() {
 					</div>
 				</div>
 
-				<Button type='submit' className='h-10 w-full' disabled={isSubmitting}>
-					{isSubmitting ? (
+				<Button type='submit' className='h-10 w-full' disabled={buttonDisabled}>
+					{buttonDisabled ? (
 						<>
 							<Loader2 className='size-4 animate-spin' aria-hidden='true' />
 							Creating account...

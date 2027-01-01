@@ -52,6 +52,11 @@ export function ProtectedComponent() {
 	return <Outlet />;
 }
 
+function hasLoggedInCookie() {
+	const key = import.meta.env.VITE_IS_LOGGED_IN_KEY;
+	return document.cookie.split("; ").includes(`${key}=true`);
+}
+
 export function PublicOnlyRoute() {
 	const { user, isLoading, setIsLoading } = useMainContext();
 
@@ -60,6 +65,6 @@ export function PublicOnlyRoute() {
 	}, [setIsLoading]);
 
 	if (isLoading) return <RouteLoading />;
-	if (user) return <Navigate to='/tasks' replace />;
+	if (user || hasLoggedInCookie()) return <Navigate to='/tasks' replace />;
 	return <Outlet />;
 }

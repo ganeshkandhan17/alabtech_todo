@@ -13,7 +13,7 @@ export function LoginPage() {
 	const navigate = useNavigate();
 	const location = useLocation();
 	const [showPassword, setShowPassword] = useState(false);
-	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [buttonDisabled, setButtonDisabled] = useState(false);
 	const [values, setValues] = useState({ email: "", password: "" });
 
 	const from =
@@ -21,7 +21,7 @@ export function LoginPage() {
 			?.pathname || "/tasks";
 
 	function loginUser() {
-		setIsSubmitting(true);
+		setButtonDisabled(true);
 		return axios
 			.post<{ user: { name: string; email: string } }>(
 				"/api/auth/login",
@@ -40,7 +40,7 @@ export function LoginPage() {
 					err.response?.data?.message || "Unable to sign in. Please try again.",
 				);
 			})
-			.finally(() => setIsSubmitting(false));
+			.finally(() => setButtonDisabled(false));
 	}
 
 	const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -112,8 +112,8 @@ export function LoginPage() {
 					</div>
 				</div>
 
-				<Button type='submit' className='h-10 w-full' disabled={isSubmitting}>
-					{isSubmitting ? (
+				<Button type='submit' className='h-10 w-full' disabled={buttonDisabled}>
+					{buttonDisabled ? (
 						<>
 							<Loader2 className='size-4 animate-spin' aria-hidden='true' />
 							Signing in...
