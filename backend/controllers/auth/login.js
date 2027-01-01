@@ -22,7 +22,7 @@ module.exports = async (req, res) => {
 
 	const { id, name } = record;
 	// Generate JWT token
-	const token = getJWTToken({ id, email }, "120D");
+	const token = getJWTToken({ id, email }, "180D");
 
 	// Set cookie and return response
 	return res
