@@ -4,6 +4,7 @@ import {
 	CheckCircle2,
 	ChevronDown,
 	Circle,
+	Clock,
 	ListTodo,
 	Loader2,
 	MoreHorizontal,
@@ -69,7 +70,10 @@ import {
 import { AddTaskForm } from "@/components/tasks/add-task-form";
 import { EditTaskForm } from "@/components/tasks/edit-task-form";
 
-import { cn, formatDate, isOverdue } from "@/lib/utils";
+import { cn } from "cn";
+import formatCreatedAt from "@/utils/functions/timestamp/formatCreatedAt";
+import formatDate from "@/utils/functions/timestamp/formatDate";
+import isOverdue from "@/utils/functions/timestamp/isOverdue";
 import { useDebounce } from "@/hooks/debouncer";
 import { type StatsType, type TaskType, defaultTask } from "@/types/task";
 import formatTask from "@/utils/functions/tasks/formatTask";
@@ -802,10 +806,11 @@ export function TasksPage() {
 							<Table>
 								<TableHeader>
 									<TableRow className='hover:bg-transparent'>
-										<TableHead className='w-[42%] pl-5'>Task</TableHead>
+										<TableHead className='w-[32%] pl-5'>Task</TableHead>
 										<TableHead>Status</TableHead>
 										<TableHead>Priority</TableHead>
 										<TableHead>Due date</TableHead>
+										<TableHead>Created</TableHead>
 										<TableHead className='w-[56px] pr-5'>
 											<span className='sr-only'>Actions</span>
 										</TableHead>
@@ -850,6 +855,9 @@ export function TasksPage() {
 															</span>
 														)}
 													</span>
+												</TableCell>
+												<TableCell className='text-sm text-muted-foreground'>
+													{formatCreatedAt(task.createdAt)}
 												</TableCell>
 												<TableCell className='pr-5 text-right'>
 													<DropdownMenu>
@@ -966,6 +974,10 @@ export function TasksPage() {
 													: "No due date"}
 												{overdue && " · Overdue"}
 											</span>
+										</div>
+										<div className='mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground'>
+											<Clock className='size-3.5' aria-hidden='true' />
+											<span>Created {formatCreatedAt(task.createdAt)}</span>
 										</div>
 									</div>
 								);

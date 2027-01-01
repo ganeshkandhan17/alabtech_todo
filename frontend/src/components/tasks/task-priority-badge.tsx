@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge"
-import { cn } from "@/lib/utils"
+import { cn } from "cn"
 
 const PRIORITY_CONFIG: Record<string, { label: string; className: string }> = {
   low: {

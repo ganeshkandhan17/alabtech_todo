@@ -4,6 +4,7 @@ import {
   useMemo,
   useState,
 } from "react"
+import { useCookies } from "react-cookie"
 import type { User } from "@/types"
 import axios from "@/lib/axiosInstance"
 
@@ -20,8 +21,11 @@ export const MainContext = createContext<MainContextValue | null>(null)
 export function MainContextProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const loggedInCookieKey = import.meta.env.VITE_IS_LOGGED_IN_KEY as string
+  const [, , removeCookie] = useCookies([loggedInCookieKey])
 
   const logout = () => {
+    removeCookie(loggedInCookieKey, { path: "/" })
     axios
       .post("/api/auth/logout")
       .catch(() => undefined)

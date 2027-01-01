@@ -22,12 +22,11 @@ export function LoginPage() {
 
 	function loginUser() {
 		setButtonDisabled(true);
-		return axios
-			.post<{ user: { name: string; email: string } }>(
-				"/api/auth/login",
-				values,
-			)
+		// Backend call to login user
+		axios
+			.post("/api/auth/login", values)
 			.then((response) => {
+				// If login successful
 				setUser({
 					name: response.data.user.name,
 					emailId: response.data.user.email,
@@ -35,6 +34,7 @@ export function LoginPage() {
 				setIsLoading(false);
 				navigate(from, { replace: true });
 			})
+			// If login fails, show error message
 			.catch((err: any) => {
 				toast.error(
 					err.response?.data?.message || "Unable to sign in. Please try again.",
